@@ -1,740 +1,1096 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>tetomat — Engineering Manager & Tech Lead</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --green: #00ff88;
-    --green-dim: #00cc6a;
-    --green-muted: #005533;
-    --green-glow: rgba(0,255,136,0.08);
-    --amber: #ffb700;
-    --cyan: #00e5ff;
-    --red: #ff4444;
-    --bg: #0a0e0a;
-    --bg2: #0d110d;
-    --bg3: #111811;
-    --border: #1a2e1a;
-    --text: #c8e6c8;
-    --text-dim: #5a7a5a;
-    --font: 'JetBrains Mono', 'Fira Code', monospace;
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  html { scroll-behavior: smooth; }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font);
-    font-size: 14px;
-    line-height: 1.6;
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  /* Scanline overlay */
-  body::before {
-    content: '';
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 2px,
-      rgba(0,0,0,0.03) 2px,
-      rgba(0,0,0,0.03) 4px
-    );
-    pointer-events: none;
-    z-index: 1000;
-  }
-
-  /* Vignette */
-  body::after {
-    content: '';
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.5) 100%);
-    pointer-events: none;
-    z-index: 999;
-  }
-
-  .container {
-    max-width: 860px;
-    margin: 0 auto;
-    padding: 0 24px;
-  }
-
-  /* TOPBAR */
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 24px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg2);
-    position: sticky;
-    top: 0;
-    z-index: 100;
-  }
-
-  .topbar-title {
-    color: var(--green);
-    font-size: 12px;
-    letter-spacing: 0.1em;
-  }
-
-  .topbar-nav {
-    display: flex;
-    gap: 24px;
-  }
-
-  .topbar-nav a {
-    color: var(--text-dim);
-    text-decoration: none;
-    font-size: 12px;
-    letter-spacing: 0.05em;
-    transition: color 0.2s;
-  }
-
-  .topbar-nav a:hover { color: var(--green); }
-
-  .status-dot {
-    display: inline-block;
-    width: 7px; height: 7px;
-    border-radius: 50%;
-    background: var(--green);
-    margin-right: 6px;
-    animation: pulse 2s ease-in-out infinite;
-  }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
-  }
-
-  /* HERO */
-  .hero {
-    padding: 80px 24px 60px;
-    max-width: 860px;
-    margin: 0 auto;
-  }
-
-  .terminal-window {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-    margin-bottom: 48px;
-  }
-
-  .terminal-titlebar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-    background: var(--bg3);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .dot { width: 12px; height: 12px; border-radius: 50%; }
-  .dot-red { background: #ff5f57; }
-  .dot-yellow { background: #ffbd2e; }
-  .dot-green { background: #28c840; }
-
-  .terminal-title {
-    flex: 1;
-    text-align: center;
-    font-size: 11px;
-    color: var(--text-dim);
-    letter-spacing: 0.05em;
-  }
-
-  .terminal-body {
-    padding: 24px 28px 28px;
-    min-height: 220px;
-  }
-
-  .prompt-line {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    margin-bottom: 4px;
-    opacity: 0;
-    animation: fadeIn 0.1s forwards;
-  }
-
-  .prompt-sign {
-    color: var(--green);
-    user-select: none;
-    flex-shrink: 0;
-  }
-
-  .prompt-host { color: var(--cyan); }
-  .prompt-path { color: var(--amber); }
-
-  .cmd { color: var(--text); }
-  .output { color: var(--text-dim); padding-left: 0; margin: 4px 0 16px 0; }
-  .output-green { color: var(--green-dim); }
-  .output-accent { color: var(--green); font-weight: 700; }
-  .output-cyan { color: var(--cyan); }
-  .output-amber { color: var(--amber); }
-
-  .cursor {
-    display: inline-block;
-    width: 8px; height: 16px;
-    background: var(--green);
-    vertical-align: text-bottom;
-    animation: blink 1s step-end infinite;
-  }
-
-  @keyframes blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0; }
-  }
-
-  @keyframes fadeIn { to { opacity: 1; } }
-
-  /* Staggered animation delays */
-  .l0  { animation-delay: 0.3s; }
-  .l1  { animation-delay: 0.9s; }
-  .l2  { animation-delay: 1.0s; }
-  .l3  { animation-delay: 1.1s; }
-  .l4  { animation-delay: 1.2s; }
-  .l5  { animation-delay: 1.3s; }
-  .l6  { animation-delay: 2.0s; }
-  .l7  { animation-delay: 2.1s; }
-  .l8  { animation-delay: 2.2s; }
-  .l9  { animation-delay: 2.3s; }
-  .l10 { animation-delay: 2.4s; }
-  .l11 { animation-delay: 3.2s; }
-  .l12 { animation-delay: 3.3s; }
-
-  /* SECTIONS */
-  section {
-    padding: 60px 24px;
-    max-width: 860px;
-    margin: 0 auto;
-    border-top: 1px solid var(--border);
-  }
-
-  .section-label {
-    font-size: 11px;
-    letter-spacing: 0.15em;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    margin-bottom: 32px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .section-label::before {
-    content: '//';
-    color: var(--green-muted);
-  }
-
-  .section-label::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border);
-  }
-
-  /* SKILLS GRID */
-  .skills-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 16px;
-  }
-
-  .skill-card {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 18px 20px;
-    transition: border-color 0.2s, background 0.2s;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .skill-card:hover {
-    border-color: var(--green-muted);
-    background: var(--bg3);
-  }
-
-  .skill-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-    background: var(--green-muted);
-    transition: background 0.2s;
-  }
-
-  .skill-card:hover::before { background: var(--green); }
-
-  .skill-lang {
-    font-size: 11px;
-    color: var(--green);
-    letter-spacing: 0.1em;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-  }
-
-  .skill-name {
-    color: var(--text);
-    font-size: 15px;
-    font-weight: 500;
-    margin-bottom: 6px;
-  }
-
-  .skill-desc {
-    color: var(--text-dim);
-    font-size: 12px;
-    line-height: 1.5;
-  }
-
-  /* STACK LIST */
-  .stack-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .tag {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    color: var(--text-dim);
-    font-size: 12px;
-    padding: 5px 12px;
-    border-radius: 3px;
-    letter-spacing: 0.05em;
-    transition: color 0.2s, border-color 0.2s;
-  }
-
-  .tag:hover {
-    color: var(--green);
-    border-color: var(--green-muted);
-  }
-
-  .tag.primary {
-    background: var(--green-glow);
-    border-color: var(--green-muted);
-    color: var(--green-dim);
-  }
-
-  /* TIMELINE */
-  .timeline {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
-
-  .timeline-item {
-    display: grid;
-    grid-template-columns: 140px 1fr;
-    gap: 24px;
-    padding: 20px 0;
-    border-bottom: 1px solid var(--border);
-    align-items: start;
-  }
-
-  .timeline-item:last-child { border-bottom: none; }
-
-  .timeline-date {
-    font-size: 11px;
-    color: var(--text-dim);
-    letter-spacing: 0.1em;
-    padding-top: 2px;
-  }
-
-  .timeline-content {}
-
-  .timeline-title {
-    color: var(--green);
-    font-size: 14px;
-    font-weight: 500;
-    margin-bottom: 4px;
-  }
-
-  .timeline-subtitle {
-    color: var(--amber);
-    font-size: 12px;
-    margin-bottom: 8px;
-  }
-
-  .timeline-desc {
-    color: var(--text-dim);
-    font-size: 12px;
-    line-height: 1.6;
-  }
-
-  /* INTERESTS */
-  .interests-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 14px;
-  }
-
-  .interest-item {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 16px 18px;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .interest-icon {
-    font-family: var(--font);
-    color: var(--green-muted);
-    font-size: 16px;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-
-  .interest-text {
-    font-size: 12px;
-    color: var(--text-dim);
-  }
-
-  .interest-label {
-    color: var(--text);
-    font-size: 13px;
-    margin-bottom: 3px;
-  }
-
-  /* CONTACT */
-  .contact-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 12px;
-  }
-
-  .contact-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    padding: 14px 16px;
-    border-radius: 6px;
-    text-decoration: none;
-    transition: border-color 0.2s;
-  }
-
-  .contact-item:hover { border-color: var(--green-muted); }
-
-  .contact-key {
-    color: var(--text-dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-  }
-
-  .contact-val {
-    color: var(--cyan);
-    font-size: 13px;
-  }
-
-  /* FOOTER */
-  footer {
-    border-top: 1px solid var(--border);
-    padding: 24px;
-    text-align: center;
-    color: var(--text-dim);
-    font-size: 11px;
-    letter-spacing: 0.08em;
-  }
-
-  .footer-prompt {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  /* RESPONSIVE */
-  @media (max-width: 600px) {
-    .topbar-nav { display: none; }
-    .timeline-item { grid-template-columns: 1fr; gap: 4px; }
-    .hero { padding: 40px 16px 32px; }
-    section { padding: 40px 16px; }
-  }
-
-  /* ASCII art */
-  .ascii {
-    color: var(--green-muted);
-    font-size: 11px;
-    line-height: 1.2;
-    letter-spacing: 0.05em;
-    margin-bottom: 24px;
-    white-space: pre;
-    overflow: hidden;
-  }
-
-  .divider {
-    color: var(--green-muted);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    margin: 8px 0;
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Matteo Galdi is a Tech Lead building reliable infrastructure, backend systems, and engineering teams in Europe.">
+  <meta name="theme-color" content="#e4e9e7">
+  <title>Matteo Galdi — Systems &amp; Engineering</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Source+Sans+3:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --mineral: #e4e9e7;
+      --mineral-deep: #d4dcda;
+      --carbon: #172027;
+      --carbon-soft: #243038;
+      --slate: #59686e;
+      --lichen: #7b8f7c;
+      --survey: #8cb5c7;
+      --signal: #e55f36;
+      --line: #bec9c6;
+      --white: #f8faf9;
+      --display: "Archivo", "Arial Narrow", sans-serif;
+      --body: "Source Sans 3", Arial, sans-serif;
+      --mono: "IBM Plex Mono", monospace;
+      --page: min(1240px, calc(100vw - 64px));
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--mineral);
+      color: var(--carbon);
+      font-family: var(--body);
+      font-size: 18px;
+      line-height: 1.55;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection {
+      background: var(--signal);
+      color: var(--white);
+    }
+
+    a {
+      color: inherit;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 3px solid var(--survey);
+      outline-offset: 4px;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 1000;
+      padding: 10px 14px;
+      background: var(--white);
+      transform: translateY(-160%);
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    .shell {
+      width: var(--page);
+      margin-inline: auto;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 1px solid rgba(23, 32, 39, .14);
+      background: rgba(228, 233, 231, .9);
+      backdrop-filter: blur(14px);
+    }
+
+    .nav {
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+    }
+
+    .identity {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--carbon);
+      text-decoration: none;
+      font-family: var(--display);
+      font-weight: 650;
+      letter-spacing: -.02em;
+    }
+
+    .monogram {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      background: var(--carbon);
+      color: var(--mineral);
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      clip-path: polygon(0 0, 100% 0, 100% 73%, 74% 100%, 0 100%);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+    }
+
+    .nav-links a:not(.nav-cta) {
+      color: var(--slate);
+    }
+
+    .nav-links a:not(.nav-cta):hover {
+      color: var(--carbon);
+    }
+
+    .nav-cta {
+      padding: 10px 14px;
+      border: 1px solid var(--carbon);
+      transition: background .2s ease, color .2s ease;
+    }
+
+    .nav-cta:hover {
+      background: var(--carbon);
+      color: var(--white);
+    }
+
+    .hero {
+      min-height: calc(100vh - 76px);
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(380px, .88fr);
+      align-items: center;
+      gap: clamp(48px, 7vw, 112px);
+      padding-block: clamp(72px, 10vw, 140px);
+    }
+
+    .eyebrow,
+    .section-kicker,
+    .case-label,
+    .map-caption,
+    .coordinate {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.4;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 26px;
+      color: var(--slate);
+    }
+
+    .availability-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--lichen);
+      box-shadow: 0 0 0 4px rgba(123, 143, 124, .17);
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin-top: 0;
+    }
+
+    h1 {
+      max-width: 850px;
+      margin-bottom: 30px;
+      font-family: var(--display);
+      font-size: clamp(4rem, 7.1vw, 7.8rem);
+      font-weight: 620;
+      font-stretch: 85%;
+      line-height: .9;
+      letter-spacing: -.065em;
+    }
+
+    h1 .signal-word {
+      position: relative;
+      color: var(--signal);
+      white-space: nowrap;
+    }
+
+    h1 .signal-word::after {
+      content: "";
+      position: absolute;
+      right: .04em;
+      bottom: -.08em;
+      left: .04em;
+      height: 8px;
+      background: url("data:image/svg+xml,%3Csvg width='300' height='8' viewBox='0 0 300 8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 5C50 1 79 7 126 4s88-2 173 1' fill='none' stroke='%23e55f36' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    }
+
+    .hero-intro {
+      max-width: 640px;
+      margin-bottom: 34px;
+      color: var(--slate);
+      font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+    }
+
+    .hero-intro strong {
+      color: var(--carbon);
+      font-weight: 600;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 24px;
+    }
+
+    .button {
+      display: inline-flex;
+      min-height: 50px;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--carbon);
+      color: var(--white);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: .05em;
+      text-decoration: none;
+      text-transform: uppercase;
+      transition: transform .2s ease, background .2s ease;
+    }
+
+    .button:hover {
+      background: var(--signal);
+      transform: translateY(-2px);
+    }
+
+    .text-link {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: .05em;
+      text-underline-offset: 5px;
+      text-transform: uppercase;
+    }
+
+    .system-map {
+      position: relative;
+      min-height: 620px;
+      overflow: hidden;
+      background: var(--carbon);
+      color: var(--white);
+      clip-path: polygon(0 0, 100% 0, 100% 93%, 92% 100%, 0 100%);
+      box-shadow: 24px 24px 0 var(--mineral-deep);
+    }
+
+    .system-map svg {
+      width: 100%;
+      height: 100%;
+      min-height: 620px;
+      display: block;
+    }
+
+    .map-caption {
+      position: absolute;
+      top: 24px;
+      left: 26px;
+      z-index: 2;
+      color: var(--survey);
+    }
+
+    .map-index {
+      position: absolute;
+      right: 26px;
+      bottom: 24px;
+      z-index: 2;
+      color: rgba(248, 250, 249, .55);
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.6;
+      text-align: right;
+      text-transform: uppercase;
+    }
+
+    .contour {
+      fill: none;
+      stroke: #718084;
+      stroke-width: 1;
+      opacity: .28;
+    }
+
+    .route {
+      fill: none;
+      stroke: var(--signal);
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-dasharray: 8 10;
+    }
+
+    .route-flow {
+      fill: none;
+      stroke: var(--survey);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-dasharray: 980;
+      stroke-dashoffset: 980;
+      animation: draw-route 2.2s cubic-bezier(.65, 0, .35, 1) .25s forwards;
+    }
+
+    .map-node circle {
+      fill: var(--carbon);
+      stroke: var(--mineral);
+      stroke-width: 2;
+    }
+
+    .map-node .active {
+      fill: var(--signal);
+      stroke: var(--signal);
+    }
+
+    .map-node text {
+      fill: var(--white);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .06em;
+    }
+
+    .map-node .node-note {
+      fill: #9aabad;
+      font-size: 9px;
+    }
+
+    @keyframes draw-route {
+      to { stroke-dashoffset: 0; }
+    }
+
+    .section {
+      padding-block: clamp(88px, 11vw, 152px);
+      scroll-margin-top: 75px;
+    }
+
+    .section-heading {
+      display: grid;
+      grid-template-columns: minmax(240px, .75fr) minmax(0, 1.25fr);
+      gap: clamp(40px, 7vw, 110px);
+      align-items: end;
+      margin-bottom: clamp(56px, 8vw, 104px);
+    }
+
+    .section-kicker {
+      margin: 0;
+      color: var(--signal);
+    }
+
+    h2 {
+      margin-bottom: 0;
+      font-family: var(--display);
+      font-size: clamp(3.1rem, 6vw, 6.5rem);
+      font-weight: 580;
+      font-stretch: 85%;
+      line-height: .94;
+      letter-spacing: -.055em;
+    }
+
+    .work {
+      background: var(--carbon);
+      color: var(--white);
+    }
+
+    .work .section-kicker {
+      color: var(--survey);
+    }
+
+    .work .section-heading p:last-child {
+      max-width: 620px;
+      margin: 0;
+      color: #9aa9ad;
+      font-size: 1.2rem;
+    }
+
+    .case-study {
+      display: grid;
+      grid-template-columns: minmax(180px, .58fr) minmax(0, 1.42fr);
+      gap: clamp(40px, 7vw, 110px);
+      padding-block: clamp(50px, 7vw, 82px);
+      border-top: 1px solid rgba(248, 250, 249, .18);
+    }
+
+    .case-study:last-child {
+      border-bottom: 1px solid rgba(248, 250, 249, .18);
+    }
+
+    .case-label {
+      margin-bottom: 18px;
+      color: var(--survey);
+    }
+
+    .case-title {
+      margin-bottom: 10px;
+      font-family: var(--display);
+      font-size: clamp(2rem, 3.7vw, 4rem);
+      font-weight: 560;
+      line-height: 1;
+      letter-spacing: -.04em;
+    }
+
+    .case-context {
+      margin-bottom: 0;
+      color: #9aa9ad;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .case-lead {
+      max-width: 720px;
+      margin-bottom: 38px;
+      font-size: clamp(1.25rem, 2vw, 1.7rem);
+      line-height: 1.35;
+    }
+
+    .case-facts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      margin: 0;
+    }
+
+    .case-facts div {
+      padding-top: 14px;
+      border-top: 2px solid var(--carbon-soft);
+    }
+
+    .case-facts dt {
+      margin-bottom: 8px;
+      color: var(--survey);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .case-facts dd {
+      margin: 0;
+      color: #c7d0d1;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .approach-intro {
+      max-width: 820px;
+      margin: 0 0 clamp(56px, 8vw, 100px) auto;
+      font-family: var(--display);
+      font-size: clamp(2rem, 4vw, 4.4rem);
+      font-weight: 480;
+      line-height: 1.07;
+      letter-spacing: -.04em;
+    }
+
+    .principles {
+      border-top: 1px solid var(--line);
+    }
+
+    .principle {
+      display: grid;
+      grid-template-columns: 90px minmax(220px, .75fr) minmax(0, 1.25fr);
+      gap: 28px;
+      align-items: baseline;
+      padding-block: 32px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .principle-mark {
+      color: var(--signal);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .principle h3 {
+      margin-bottom: 0;
+      font-family: var(--display);
+      font-size: clamp(1.6rem, 2.5vw, 2.4rem);
+      font-weight: 580;
+      letter-spacing: -.03em;
+    }
+
+    .principle p {
+      max-width: 580px;
+      margin-bottom: 0;
+      color: var(--slate);
+    }
+
+    .career {
+      display: grid;
+      grid-template-columns: minmax(240px, .7fr) minmax(0, 1.3fr);
+      gap: clamp(48px, 8vw, 130px);
+      padding-top: 0;
+    }
+
+    .career-heading {
+      position: sticky;
+      top: 130px;
+      align-self: start;
+    }
+
+    .career-heading h2 {
+      margin: 18px 0 24px;
+      font-size: clamp(3rem, 5vw, 5.5rem);
+    }
+
+    .career-heading p:last-child {
+      max-width: 360px;
+      color: var(--slate);
+    }
+
+    .timeline-item {
+      position: relative;
+      padding: 8px 0 50px 38px;
+      border-left: 1px solid var(--line);
+    }
+
+    .timeline-item::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      left: -5px;
+      width: 9px;
+      height: 9px;
+      background: var(--mineral);
+      border: 2px solid var(--signal);
+      border-radius: 50%;
+    }
+
+    .coordinate {
+      margin-bottom: 14px;
+      color: var(--slate);
+    }
+
+    .timeline-item h3 {
+      margin-bottom: 4px;
+      font-family: var(--display);
+      font-size: clamp(2rem, 3vw, 3rem);
+      font-weight: 570;
+      letter-spacing: -.035em;
+    }
+
+    .company {
+      margin-bottom: 18px;
+      color: var(--signal);
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+
+    .timeline-item p:last-child {
+      max-width: 690px;
+      margin-bottom: 0;
+      color: var(--slate);
+    }
+
+    .field-notes {
+      position: relative;
+      overflow: hidden;
+      background: var(--mineral-deep);
+    }
+
+    .field-notes::before {
+      content: "";
+      position: absolute;
+      width: 700px;
+      height: 700px;
+      right: -250px;
+      top: -240px;
+      border: 1px solid rgba(23, 32, 39, .12);
+      border-radius: 44% 56% 62% 38%;
+      box-shadow: 0 0 0 50px rgba(23, 32, 39, .035), 0 0 0 100px rgba(23, 32, 39, .025), 0 0 0 150px rgba(23, 32, 39, .018);
+      transform: rotate(18deg);
+    }
+
+    .notes-layout {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr);
+      gap: clamp(52px, 9vw, 150px);
+    }
+
+    .notes-copy h2 {
+      margin: 18px 0 26px;
+    }
+
+    .notes-copy p:last-child {
+      max-width: 440px;
+      color: var(--slate);
+    }
+
+    .interest-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid rgba(23, 32, 39, .18);
+    }
+
+    .interest-list li {
+      display: grid;
+      grid-template-columns: 42px minmax(140px, .6fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: baseline;
+      padding-block: 23px;
+      border-bottom: 1px solid rgba(23, 32, 39, .18);
+    }
+
+    .interest-symbol {
+      color: var(--signal);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .interest-name {
+      font-family: var(--display);
+      font-size: 1.35rem;
+      font-weight: 590;
+    }
+
+    .interest-note {
+      color: var(--slate);
+      font-size: 15px;
+    }
+
+    .contact {
+      background: var(--signal);
+      color: var(--carbon);
+    }
+
+    .contact-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(260px, .65fr);
+      gap: clamp(56px, 10vw, 160px);
+      align-items: end;
+    }
+
+    .contact .section-kicker {
+      color: var(--carbon);
+    }
+
+    .contact h2 {
+      max-width: 900px;
+      margin: 18px 0 34px;
+      font-size: clamp(3.5rem, 7.5vw, 8.5rem);
+    }
+
+    .contact p {
+      max-width: 650px;
+      margin-bottom: 0;
+      font-size: 1.25rem;
+    }
+
+    .contact-links {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid rgba(23, 32, 39, .4);
+    }
+
+    .contact-links a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 20px 0;
+      border-bottom: 1px solid rgba(23, 32, 39, .4);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: .05em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .contact-links a:hover span:last-child {
+      transform: translate(4px, -4px);
+    }
+
+    .contact-links span:last-child {
+      transition: transform .2s ease;
+    }
+
+    footer {
+      background: var(--carbon);
+      color: #9aa9ad;
+    }
+
+    .footer-inner {
+      min-height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    .footer-inner strong {
+      color: var(--white);
+      font-weight: 500;
+    }
+
+    @media (max-width: 980px) {
+      :root {
+        --page: min(100% - 40px, 760px);
+      }
+
+      .hero,
+      .section-heading,
+      .case-study,
+      .career,
+      .notes-layout,
+      .contact-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        padding-top: 90px;
+      }
+
+      .system-map {
+        min-height: 560px;
+        max-width: 660px;
+      }
+
+      .system-map svg {
+        min-height: 560px;
+      }
+
+      .section-heading {
+        align-items: start;
+        gap: 24px;
+      }
+
+      .case-study {
+        gap: 28px;
+      }
+
+      .career-heading {
+        position: static;
+      }
+
+      .notes-layout,
+      .contact-grid {
+        gap: 60px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      :root {
+        --page: calc(100% - 32px);
+      }
+
+      body {
+        font-size: 17px;
+      }
+
+      .nav {
+        min-height: 68px;
+      }
+
+      .identity > span:last-child,
+      .nav-links a:not(.nav-cta) {
+        display: none;
+      }
+
+      .nav-links {
+        gap: 0;
+      }
+
+      .hero {
+        min-height: auto;
+        gap: 64px;
+        padding-block: 72px 96px;
+      }
+
+      h1 {
+        font-size: clamp(3.3rem, 18vw, 5.2rem);
+      }
+
+      .system-map,
+      .system-map svg {
+        min-height: 470px;
+      }
+
+      .system-map {
+        box-shadow: 12px 12px 0 var(--mineral-deep);
+      }
+
+      .case-facts {
+        grid-template-columns: 1fr;
+        gap: 22px;
+      }
+
+      .principle {
+        grid-template-columns: 44px 1fr;
+        gap: 14px;
+      }
+
+      .principle p {
+        grid-column: 2;
+      }
+
+      .timeline-item {
+        padding-left: 26px;
+      }
+
+      .interest-list li {
+        grid-template-columns: 32px 1fr;
+        gap: 10px 16px;
+      }
+
+      .interest-note {
+        grid-column: 2;
+      }
+
+      .footer-inner {
+        min-height: 130px;
+        align-items: flex-start;
+        flex-direction: column;
+        justify-content: center;
+        gap: 8px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+
+      .route-flow {
+        stroke-dashoffset: 0;
+      }
+    }
+  </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-<!-- TOPBAR -->
-<nav class="topbar">
-  <span class="topbar-title">
-    <span class="status-dot"></span>tetomat@localhost ~ $
-  </span>
-  <div class="topbar-nav">
-    <a href="#about">about</a>
-    <a href="#stack">stack</a>
-    <a href="#work">work</a>
-    <a href="#interests">interests</a>
-    <a href="#contact">contact</a>
-  </div>
-</nav>
-
-<!-- HERO -->
-<div class="hero" id="about">
-  <div class="terminal-window">
-    <div class="terminal-titlebar">
-      <div class="dot dot-red"></div>
-      <div class="dot dot-yellow"></div>
-      <div class="dot dot-green"></div>
-      <span class="terminal-title">bash — 80×24</span>
-    </div>
-    <div class="terminal-body">
-
-      <div class="prompt-line l0">
-        <span class="prompt-sign"><span class="prompt-host">tetomat</span><span style="color:var(--text-dim)">@</span><span class="prompt-host">localhost</span>&nbsp;<span class="prompt-path">~</span> $</span>
-        <span class="cmd">whoami --verbose</span>
+  <header class="site-header">
+    <nav class="nav shell" aria-label="Primary navigation">
+      <a class="identity" href="#top" aria-label="Matteo Galdi, home">
+        <span class="monogram" aria-hidden="true">MG</span>
+        <span>Matteo Galdi</span>
+      </a>
+      <div class="nav-links">
+        <a href="#work">Selected systems</a>
+        <a href="#approach">Approach</a>
+        <a href="#field-notes">Field notes</a>
+        <a class="nav-cta" href="#contact">Start a conversation</a>
       </div>
-      <div class="output l1">
-        <span class="output-accent">tetomat</span>
-      </div>
-      <div class="output l2">
-        <span class="output-green">role&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span> Engineering Manager &amp; Tech Lead
-      </div>
-      <div class="output l3">
-        <span class="output-green">focus&nbsp;&nbsp;&nbsp;&nbsp;</span> Backend systems, DevOps, team growth
-      </div>
-      <div class="output l4">
-        <span class="output-green">location&nbsp;</span> <span class="output-amber">EU / Remote</span>
-      </div>
-      <div class="output l5">
-        <span class="output-green">status&nbsp;&nbsp;&nbsp;</span> <span style="color: #28c840">● available for interesting conversations</span>
-      </div>
+    </nav>
+  </header>
 
-      <div class="prompt-line l6">
-        <span class="prompt-sign"><span class="prompt-host">tetomat</span><span style="color:var(--text-dim)">@</span><span class="prompt-host">localhost</span>&nbsp;<span class="prompt-path">~</span> $</span>
-        <span class="cmd">cat mission.txt</span>
-      </div>
-      <div class="output l7">Engineering is a craft, not a checklist.</div>
-      <div class="output l8">I lead small teams building robust backend systems —</div>
-      <div class="output l9">shipping clean code, sane infrastructure, and</div>
-      <div class="output l10">processes that don't get in the way of good work.</div>
-
-      <div class="prompt-line l11">
-        <span class="prompt-sign"><span class="prompt-host">tetomat</span><span style="color:var(--text-dim)">@</span><span class="prompt-host">localhost</span>&nbsp;<span class="prompt-path">~</span> $</span>
-        <span class="cmd"></span><span class="cursor"></span>
-      </div>
-
-    </div>
-  </div>
-</div>
-
-<!-- STACK -->
-<section id="stack">
-  <div class="section-label">tech stack — babyloncloud</div>
-
-  <div class="skills-grid" style="margin-bottom: 40px;">
-    <div class="skill-card">
-      <div class="skill-lang">backend</div>
-      <div class="skill-name">Go</div>
-      <div class="skill-desc">Primary language for the IaaS cloud computing platform, built from scratch. Concurrency-first, systems-level work.</div>
-    </div>
-    <div class="skill-card">
-      <div class="skill-lang">backend · frontend</div>
-      <div class="skill-name">PHP &amp; JavaScript</div>
-      <div class="skill-desc">Object storage project stack. PHP on the server side, JS on the client — running on proprietary infrastructure.</div>
-    </div>
-    <div class="skill-card">
-      <div class="skill-lang">infrastructure</div>
-      <div class="skill-name">Linux</div>
-      <div class="skill-desc">Full ownership of proprietary bare-metal infrastructure. DevOps without the managed layer — administration, networking, and system-level control.</div>
-    </div>
-    <div class="skill-card">
-      <div class="skill-lang">containers · vcs</div>
-      <div class="skill-name">Docker &amp; Git</div>
-      <div class="skill-desc">Containerised services across environments. Git Flow branching strategy, self-hosted Gitea, branch protection and PR workflows.</div>
-    </div>
-  </div>
-
-  <div class="section-label">tech stack — sbobify (side project)</div>
-
-  <div class="skills-grid">
-    <div class="skill-card">
-      <div class="skill-lang">frontend</div>
-      <div class="skill-name">Next.js</div>
-      <div class="skill-desc">Full-stack React framework powering the Sbobify web app. SSR, API routes, and file-based routing.</div>
-    </div>
-    <div class="skill-card">
-      <div class="skill-lang">cloud</div>
-      <div class="skill-name">AWS</div>
-      <div class="skill-desc">S3 for media storage, Cognito for auth, DynamoDB for data persistence. IAM-scoped credentials throughout.</div>
-    </div>
-    <div class="skill-card">
-      <div class="skill-lang">ai / asr</div>
-      <div class="skill-name">Whisper &amp; ASR</div>
-      <div class="skill-desc">Automatic speech recognition pipeline to transcribe lectures and audio. Evaluating Groq and AssemblyAI as alternatives.</div>
-    </div>
-  </div>
-</section>
-
-<!-- WORK -->
-<section id="work">
-  <div class="section-label">experience</div>
-
-  <div class="timeline">
-
-    <!-- BabylonCloud Tech Lead -->
-    <div class="timeline-item">
-      <div class="timeline-date">Jan 2026 — now</div>
-      <div class="timeline-content">
-        <div class="timeline-title">Tech Lead</div>
-        <div class="timeline-subtitle">BabylonCloud</div>
-        <div class="timeline-desc">Leading a team of software engineers across multiple projects. Responsible for architecture decisions, code reviews, development processes, and bridging technical and product directions. Grew into this role from within after three years as an individual contributor.</div>
-      </div>
-    </div>
-
-    <!-- BabylonCloud SWE — IaaS -->
-    <div class="timeline-item">
-      <div class="timeline-date">Mar 2023 — Dec 2025</div>
-      <div class="timeline-content">
-        <div class="timeline-title">Software Engineer</div>
-        <div class="timeline-subtitle">BabylonCloud</div>
-        <div class="timeline-desc">Built and shipped two core platform products on proprietary infrastructure — no cloud provider safety net, full Linux stack ownership end to end.</div>
-        <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 12px;">
-          <div style="border-left: 2px solid var(--green-muted); padding-left: 14px;">
-            <div style="color: var(--green-dim); font-size: 12px; margin-bottom: 3px; letter-spacing: 0.05em;">IaaS Cloud Computing Platform</div>
-            <div style="color: var(--text-dim); font-size: 12px; line-height: 1.6;">Designed and built from scratch in Go. A full infrastructure-as-a-service layer running on proprietary hardware — compute provisioning, resource management, and service orchestration.</div>
-          </div>
-          <div style="border-left: 2px solid var(--green-muted); padding-left: 14px;">
-            <div style="color: var(--green-dim); font-size: 12px; margin-bottom: 3px; letter-spacing: 0.05em;">Object Storage Platform</div>
-            <div style="color: var(--text-dim); font-size: 12px; line-height: 1.6;">Distributed object storage system built in PHP, JavaScript, and Go. Managed storage lifecycle, access control, and client-facing API — running entirely on infrastructure I maintained directly.</div>
-          </div>
+  <main id="main">
+    <section class="hero shell" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="availability-dot" aria-hidden="true"></span> Tech Lead · Europe / Remote</p>
+        <h1 id="hero-title">I build systems—and teams—that <span class="signal-word">hold up.</span></h1>
+        <p class="hero-intro"><strong>I’m Matteo Galdi.</strong> I lead engineers building backend platforms on proprietary infrastructure, with a focus on clear architecture, deep ownership, and processes that leave room for good work.</p>
+        <div class="hero-actions">
+          <a class="button" href="#work">Explore selected work <span aria-hidden="true">↓</span></a>
+          <a class="text-link" href="https://github.com/matteogaldi" target="_blank" rel="noreferrer">GitHub ↗</a>
         </div>
       </div>
-    </div>
 
-    <!-- Sbobify side project -->
-    <div class="timeline-item">
-      <div class="timeline-date">side project</div>
-      <div class="timeline-content">
-        <div class="timeline-title">Sbobify</div>
-        <div class="timeline-subtitle">personal project</div>
-        <div class="timeline-desc">A tool that turns lecture recordings, audio, video, and notes into structured study material. Built with Next.js, backed by AWS (S3, Cognito, DynamoDB), with an ASR pipeline using Whisper for transcription.</div>
+      <div class="system-map" aria-label="A systems map connecting bare metal infrastructure to platforms, teams, and customers">
+        <span class="map-caption">Ownership depth / 04 layers</span>
+        <svg viewBox="0 0 520 620" role="img" aria-labelledby="map-title map-description">
+          <title id="map-title">Systems and terrain</title>
+          <desc id="map-description">A topographic diagram traces Matteo's work from bare metal through a Go control plane and an engineering team to customer-facing services.</desc>
+          <g aria-hidden="true">
+            <path class="contour" d="M-40 485C31 441 40 371 104 351s127 24 174-17 47-117 124-137 119 14 175-17"/>
+            <path class="contour" d="M-28 512C48 469 57 401 119 382s118 19 169-19 55-112 126-131 113 9 158-18"/>
+            <path class="contour" d="M-14 542C58 499 79 437 136 416s110 9 166-26 66-104 128-123 101 3 142-23"/>
+            <path class="contour" d="M36 584C86 535 109 482 159 459s100 1 159-28 77-94 129-112 87-2 123-25"/>
+            <path class="contour" d="M130-35C105 47 150 85 126 149S55 242 85 303s108 49 137 104 7 119 77 167"/>
+            <path class="contour" d="M173-42C148 43 191 88 164 157S95 244 124 297s99 47 130 105 17 116 77 166"/>
+            <path class="contour" d="M218-36C191 49 232 96 204 167s-62 82-38 128 92 42 125 102 25 111 73 161"/>
+            <path class="route" d="M97 500C117 399 80 326 184 277s147-80 249-177"/>
+            <path class="route-flow" d="M97 500C117 399 80 326 184 277s147-80 249-177"/>
+          </g>
+          <g class="map-node" transform="translate(97 500)">
+            <circle class="active" r="7"/>
+            <text x="18" y="-3">BARE METAL</text>
+            <text class="node-note" x="18" y="13">LINUX · NETWORKING</text>
+          </g>
+          <g class="map-node" transform="translate(153 314)">
+            <circle r="7"/>
+            <text x="18" y="-3">CONTROL PLANE</text>
+            <text class="node-note" x="18" y="13">GO · ORCHESTRATION</text>
+          </g>
+          <g class="map-node" transform="translate(296 213)">
+            <circle r="7"/>
+            <text x="18" y="-3">ENGINEERING TEAM</text>
+            <text class="node-note" x="18" y="13">DIRECTION · REVIEWS</text>
+          </g>
+          <g class="map-node" transform="translate(433 100)">
+            <circle class="active" r="7"/>
+            <text x="-18" y="-14" text-anchor="end">CUSTOMERS</text>
+            <text class="node-note" x="-18" y="2" text-anchor="end">RELIABLE SERVICES</text>
+          </g>
+        </svg>
+        <span class="map-index">EU / CET / REMOTE<br>systems / terrain</span>
       </div>
-    </div>
+    </section>
 
-  </div>
-</section>
+    <section class="section work" id="work" aria-labelledby="work-title">
+      <div class="shell">
+        <div class="section-heading">
+          <p class="section-kicker">Selected systems</p>
+          <div>
+            <h2 id="work-title">Work measured by ownership, not logos.</h2>
+            <p>Platforms built where the managed layer ends: close to the hardware, the architecture, and the people responsible for operating it.</p>
+          </div>
+        </div>
 
-<!-- INTERESTS -->
-<section id="interests">
-  <div class="section-label">off the clock</div>
+        <article class="case-study">
+          <header>
+            <p class="case-label">Core platform</p>
+            <h3 class="case-title">IaaS cloud computing</h3>
+            <p class="case-context">BabylonCloud · Go / Linux</p>
+          </header>
+          <div>
+            <p class="case-lead">Designed and built an infrastructure-as-a-service layer from scratch, turning proprietary hardware into customer-facing compute.</p>
+            <dl class="case-facts">
+              <div><dt>Constraint</dt><dd>No public-cloud safety net or managed control plane.</dd></div>
+              <div><dt>Ownership</dt><dd>Provisioning, resource management, orchestration, and system operations.</dd></div>
+              <div><dt>Perspective</dt><dd>Reliability starts at the boundary between software and the machines beneath it.</dd></div>
+            </dl>
+          </div>
+        </article>
 
-  <div class="interests-grid">
-    <div class="interest-item">
-      <span class="interest-icon">&gt;_</span>
-      <div>
-        <div class="interest-label">Geopolitics</div>
-        <div class="interest-text">Following international relations, intelligence history, and the grey areas between them.</div>
-      </div>
-    </div>
-    <div class="interest-item">
-      <span class="interest-icon">[#]</span>
-      <div>
-        <div class="interest-label">Espionage fiction</div>
-        <div class="interest-text">Cold War classics and post-9/11 thrillers. Le Carré territory and beyond.</div>
-      </div>
-    </div>
-    <div class="interest-item">
-      <span class="interest-icon">/\/</span>
-      <div>
-        <div class="interest-label">Hiking</div>
-        <div class="interest-text">Trails, elevation, and the kind of silence you can only find far from a keyboard.</div>
-      </div>
-    </div>
-    <div class="interest-item">
-      <span class="interest-icon">[/]</span>
-      <div>
-        <div class="interest-label">Outdoor gear</div>
-        <div class="interest-text">Quality kit that earns its weight. Current pack: Savotta Niukka.</div>
-      </div>
-    </div>
-    <div class="interest-item">
-      <span class="interest-icon">&lt;/&gt;</span>
-      <div>
-        <div class="interest-label">Developer tooling</div>
-        <div class="interest-text">LazyVim, chezmoi dotfiles, terminal workflows. The tools should stay out of the way.</div>
-      </div>
-    </div>
-    <div class="interest-item">
-      <span class="interest-icon">~~~</span>
-      <div>
-        <div class="interest-label">Audio &amp; music</div>
-        <div class="interest-text">Lossless audio, FLAC to ALAC pipelines. The Nyquist theorem is not just theory.</div>
-      </div>
-    </div>
-  </div>
-</section>
+        <article class="case-study">
+          <header>
+            <p class="case-label">Core platform</p>
+            <h3 class="case-title">Object storage</h3>
+            <p class="case-context">BabylonCloud · PHP / JavaScript / Go</p>
+          </header>
+          <div>
+            <p class="case-lead">Built across the stack—from storage lifecycle and access control to the client-facing API—on infrastructure I maintained directly.</p>
+            <dl class="case-facts">
+              <div><dt>Constraint</dt><dd>A distributed service running on fully proprietary infrastructure.</dd></div>
+              <div><dt>Ownership</dt><dd>Backend services, client workflows, access control, and operations.</dd></div>
+              <div><dt>Perspective</dt><dd>Good abstractions should simplify the customer experience without hiding operational truth.</dd></div>
+            </dl>
+          </div>
+        </article>
 
-<!-- CONTACT -->
-<section id="contact">
-  <div class="section-label">get in touch</div>
-
-  <div style="background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 24px 28px; margin-bottom: 24px; font-size: 13px; line-height: 1.8; color: var(--text-dim);">
-    <span style="color: var(--green)">$</span> ping tetomat --reason "I have something interesting to build / discuss" <br>
-    <span style="color: var(--text-dim)">→ always open to conversations about engineering culture, distributed systems,<br>
-    &nbsp;&nbsp; backend architecture, or team dynamics.</span>
-  </div>
-
-  <div class="contact-grid">
-    <div class="contact-item">
-      <div>
-        <div class="contact-key">github</div>
-        <div class="contact-val">github.com/matteogaldi</div>
+        <article class="case-study">
+          <header>
+            <p class="case-label">Personal system</p>
+            <h3 class="case-title">Sbobify</h3>
+            <p class="case-context">Side project · Next.js / AWS / ASR</p>
+          </header>
+          <div>
+            <p class="case-lead">A study tool that turns lectures, recordings, video, and notes into structured material through an automatic speech-recognition pipeline.</p>
+            <dl class="case-facts">
+              <div><dt>Input</dt><dd>Long-form audio, video, recordings, and unstructured notes.</dd></div>
+              <div><dt>System</dt><dd>Next.js with S3, Cognito, DynamoDB, and Whisper transcription.</dd></div>
+              <div><dt>Intent</dt><dd>Reduce the distance between capturing information and learning from it.</dd></div>
+            </dl>
+          </div>
+        </article>
       </div>
-    </div>
-    <div class="contact-item">
-      <div>
-        <div class="contact-key">linkedin</div>
-        <div class="contact-val">/in/matteo-g-708bab85/</div>
-      </div>
-    </div>
-    <div class="contact-item">
-      <div>
-        <div class="contact-key">timezone</div>
-        <div class="contact-val">Europe / CET</div>
-      </div>
-    </div>
-  </div>
-</section>
+    </section>
 
-<footer>
-  <span class="footer-prompt">
-    <span style="color: var(--green)">tetomat@localhost</span>
-    <span style="color: var(--text-dim)">~ $</span>
-    <span style="color: var(--text-dim)">exit 0</span>
-    <span class="cursor" style="width:7px; height:13px;"></span>
-  </span>
-  <div style="mar
+    <section class="section shell" id="approach" aria-labelledby="approach-title">
+      <p class="section-kicker">How I lead</p>
+      <h2 class="approach-intro" id="approach-title">Engineering is a craft. Leadership is creating the conditions for that craft to survive contact with reality.</h2>
+      <div class="principles">
+        <article class="principle">
+          <span class="principle-mark">ARCH</span>
+          <h3>Make the system legible.</h3>
+          <p>Architecture earns its keep when engineers can understand its boundaries, reason about failure, and change it without ceremony.</p>
+        </article>
+        <article class="principle">
+          <span class="principle-mark">TEAM</span>
+          <h3>Grow ownership, not dependency.</h3>
+          <p>Clear direction, useful reviews, and honest context let engineers make stronger decisions without waiting for permission.</p>
+        </article>
+        <article class="principle">
+          <span class="principle-mark">OPS</span>
+          <h3>Stay close to production.</h3>
+          <p>Operating the system changes how you design it. Feedback from real constraints should reach the people writing the code.</p>
+        </article>
+        <article class="principle">
+          <span class="principle-mark">AI</span>
+          <h3>Use AI to widen the loop.</h3>
+          <p>I like experimenting with AI tools to explore faster, tighten feedback, and enhance engineering judgment—not replace it.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section career shell" aria-labelledby="career-title">
+      <div class="career-heading">
+        <p class="section-kicker">Current trajectory</p>
+        <h2 id="career-title">From building the platform to leading the team.</h2>
+        <p>The through-line is increasing scope without losing technical depth.</p>
+      </div>
+      <div class="timeline">
+        <article class="timeline-item">
+          <p class="coordinate">Jan 2026 — now</p>
+          <h3>Tech Lead</h3>
+          <p class="company">BabylonCloud</p>
+          <p>Leading software engineers across multiple projects. Responsible for architectural direction, code reviews, development processes, and the bridge between technical and product decisions.</p>
+        </article>
+        <article class="timeline-item">
+          <p class="coordinate">Mar 2023 — Dec 2025</p>
+          <h3>Software Engineer</h3>
+          <p class="company">BabylonCloud</p>
+          <p>Built and shipped two core products on proprietary infrastructure, with end-to-end responsibility across backend code, Linux systems, networking, and service operation.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section field-notes" id="field-notes" aria-labelledby="notes-title">
+      <div class="notes-layout shell">
+        <div class="notes-copy">
+          <p class="section-kicker">Off the clock</p>
+          <h2 id="notes-title">Field notes from beyond the stack.</h2>
+          <p>The same instinct keeps surfacing: understand the terrain, carry what matters, and question the easy abstraction.</p>
+        </div>
+        <ul class="interest-list">
+          <li><span class="interest-symbol">N/E</span><span class="interest-name">Geopolitics</span><span class="interest-note">International relations, intelligence history, and the grey areas between them.</span></li>
+          <li><span class="interest-symbol">△</span><span class="interest-name">Hiking</span><span class="interest-note">Trails, elevation, and quality gear that earns its weight.</span></li>
+          <li><span class="interest-symbol">&gt;_</span><span class="interest-name">Developer tooling</span><span class="interest-note">LazyVim, chezmoi, and terminal workflows that stay out of the way.</span></li>
+          <li><span class="interest-symbol">Hz</span><span class="interest-name">Audio</span><span class="interest-note">Lossless libraries, careful pipelines, and a healthy respect for Nyquist.</span></li>
+          <li><span class="interest-symbol">///</span><span class="interest-name">Espionage fiction</span><span class="interest-note">Cold War classics, post-9/11 thrillers, and Le Carré territory.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section contact" id="contact" aria-labelledby="contact-title">
+      <div class="contact-grid shell">
+        <div>
+          <p class="section-kicker">Open channel</p>
+          <h2 id="contact-title">Have a difficult system—or an interesting conversation?</h2>
+          <p>I’m always glad to talk about backend architecture, distributed systems, engineering culture, or how teams make better technical decisions.</p>
+        </div>
+        <div class="contact-links" aria-label="Contact links">
+          <a href="https://www.linkedin.com/in/matteo-g-708bab85/" target="_blank" rel="noreferrer"><span>LinkedIn</span><span aria-hidden="true">↗</span></a>
+          <a href="https://github.com/matteogaldi" target="_blank" rel="noreferrer"><span>GitHub</span><span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner shell">
+      <span><strong>Matteo Galdi</strong> / Tech Lead</span>
+      <span>EU · CET / built close to the metal</span>
+      <span>© 2026</span>
+    </div>
+  </footer>
+</body>
+</html>
